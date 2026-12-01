@@ -1,0 +1,114 @@
+--- a/iokit/Kernel/arm/SweetSurface.cpp
++++ b/iokit/Kernel/arm/SweetSurface.cpp
+@@ -377,6 +377,103 @@
+ 	OSObject::free();
+ }
+ 
++/*
++ * IOAcceleratorES stub v2: backboardd's CoreAnimation compositor looks up a GPU
++ * accelerator; without one it can stall before the first frame. Publish an inert
++ * accelerator and log every user-client selector, so the trace shows what the
++ * compositor actually asks for.
++ */
++class SweetAcceleratorUserClient : public IOUserClient {
++	OSDeclareDefaultStructors(SweetAcceleratorUserClient);
++
++public:
++	bool initWithTask(task_t owningTask, void *securityID, UInt32 type) APPLE_KEXT_OVERRIDE;
++	IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++	    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference) APPLE_KEXT_OVERRIDE;
++	IOReturn clientClose(void) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(SweetAcceleratorUserClient, IOUserClient);
++
++bool
++SweetAcceleratorUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 type)
++{
++	return IOUserClient::initWithTask(owningTask, securityID, type);
++}
++
++IOReturn
++SweetAcceleratorUserClient::clientClose(void)
++{
++	terminate();
++	return kIOReturnSuccess;
++}
++
++IOReturn
++SweetAcceleratorUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
++{
++	char name[32];
++
++	proc_selfname(name, sizeof(name));
++	IOLog("SWEET GPU: %s sel %u in %u/%u out %u/%u\n", name, selector,
++	    args->scalarInputCount, args->structureInputSize,
++	    args->scalarOutputCount, args->structureOutputSize);
++	for (uint32_t i = 0; i < args->scalarOutputCount; i++) {
++		args->scalarOutput[i] = 0;
++	}
++	if (args->structureOutput != NULL) {
++		bzero(args->structureOutput, args->structureOutputSize);
++	}
++	return kIOReturnSuccess;
++}
++
++class IOAcceleratorES : public IOService {
++	OSDeclareDefaultStructors(IOAcceleratorES);
++
++public:
++	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(IOAcceleratorES, IOService);
++
++bool
++IOAcceleratorES::start(IOService *provider)
++{
++	if (!IOService::start(provider)) {
++		return false;
++	}
++	setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
++	registerService();
++	return true;
++}
++
++static void
++sweet_accelerator_publish(IOService *provider)
++{
++	static bool published = false;
++
++	if (published || provider == NULL) {
++		return;
++	}
++	published = true;
++	IOAcceleratorES *es = OSTypeAlloc(IOAcceleratorES);
++	if (es == NULL) {
++		return;
++	}
++	if (!es->init() || !es->attach(provider)) {
++		es->release();
++		return;
++	}
++	es->registerService();
++	IOService *acc = OSTypeAlloc(IOService);
++	if (acc != NULL && acc->init() && acc->attach(es)) {
++		acc->setProperty("IOClass", "IOAccelerator");
++		acc->setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
++		acc->registerService();
++	}
++	IOLog("SWEET GPU: IOAcceleratorES stub v2 published\n");
++}
++
+ class IOCoreSurfaceRoot : public IOService {
+ 	OSDeclareDefaultStructors(IOCoreSurfaceRoot);
+ 
+@@ -394,6 +394,7 @@
+ 	}
+ 	sweet_surface_init_lock();
+ 	setProperty(kIOUserClientClassKey, "IOSurfaceRootUserClient");
++	sweet_accelerator_publish(provider);
+ 	registerService();
+ 	IOLog("SWEET SURF: IOCoreSurfaceRoot registered\n");
+ 	return true;
