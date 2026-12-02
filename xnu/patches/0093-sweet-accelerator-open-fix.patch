@@ -1,0 +1,26 @@
+--- a/iokit/Kernel/arm/SweetSurface.cpp
++++ b/iokit/Kernel/arm/SweetSurface.cpp
+@@ -443,6 +443,7 @@
+ 		return false;
+ 	}
+ 	setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
++	IOLog("SWEET GPU: ES start\n");
+ 	registerService();
+ 	return true;
+ }
+@@ -464,6 +464,7 @@
+ 		es->release();
+ 		return;
+ 	}
++	es->setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
+ 	es->registerService();
+ 	IOService *acc = OSTypeAlloc(IOService);
+ 	if (acc != NULL && acc->init() && acc->attach(es)) {
+@@ -466,6 +466,7 @@
+ 	}
+ 	es->registerService();
+ 	IOService *acc = OSTypeAlloc(IOService);
++		acc->setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
+ 	if (acc != NULL && acc->init() && acc->attach(es)) {
+ 		acc->setProperty("IOClass", "IOAccelerator");
+ 		acc->setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
