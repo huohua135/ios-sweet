@@ -1,0 +1,87 @@
+--- a/osfmk/arm64/sweet_early.c
++++ b/osfmk/arm64/sweet_early.c
+@@ -121,20 +121,70 @@
+ void
+ sweet_early_panic(const char *fmt, va_list *args)
+ {
+-	(void)args;	/* the raw format string is echoed, args are not */
+-	if (early_disabled || early_panicking) {
+-		return;
+-	}
+-	early_panicking = 1;
+-	sweet_early_string("\nSWEET EARLY PANIC: ");
+-	sweet_early_string(fmt);
+-	sweet_early_putc('\n');
+-	__asm__ volatile("dsb sy" ::: "memory");
+-	/* Never come back: a panic loop only makes the screen flicker. */
+-	for (;;) {
+-		__asm__ volatile("wfe");
+-	}
+-}
++	if (early_disabled || early_panicking) {
++		return;
++	}
++	early_panicking = 1;
++	sweet_early_string("\nSWEET EARLY PANIC: ");
++	for (const char *p = fmt; *p != '\0'; p++) {
++		if (*p != '%' || p[1] == '\0') {
++			sweet_early_putc(*p);
++			continue;
++		}
++		p++;
++		switch (*p) {
++		case 's': {
++			const char *s = va_arg(*args, const char *);
++			sweet_early_string(s != NULL ? s : "(null)");
++			break;
++		}
++		case 'd': {
++			int v = va_arg(*args, int);
++			char buf[12];
++			int n = 0;
++			unsigned int u = (v < 0) ? (unsigned int)-v : (unsigned int)v;
++			if (v < 0) {
++				sweet_early_putc('-');
++			}
++			do {
++				buf[n++] = (char)('0' + (u % 10u));
++				u /= 10u;
++			} while (u != 0 && n < 11);
++			while (n > 0) {
++				sweet_early_putc(buf[--n]);
++			}
++			break;
++		}
++		case 'x': {
++			unsigned int v = va_arg(*args, unsigned int);
++			const char *hex = "0123456789abcdef";
++			char buf[16];
++			int n = 0;
++			do {
++				buf[n++] = hex[v & 0xfu];
++				v >>= 4;
++			} while (v != 0 && n < 15);
++			sweet_early_string("0x");
++			while (n > 0) {
++				sweet_early_putc(buf[--n]);
++			}
++			break;
++		}
++		case '%':
++			sweet_early_putc('%');
++			break;
++		default:
++			sweet_early_putc('%');
++			sweet_early_putc(*p);
++			break;
++		}
++	}
++	sweet_early_putc('\n');
++	__asm__ volatile("dsb sy" ::: "memory");
++	/* Never come back: a panic loop only makes the screen flicker. */
++	for (;;) {
++		__asm__ volatile("wfe");
++	}
+ 
+ void
+ sweet_early_relocate(uint64_t base)
