@@ -16,11 +16,3 @@
  	es->registerService();
  	IOService *acc = OSTypeAlloc(IOService);
  	if (acc != NULL && acc->init() && acc->attach(es)) {
-@@ -466,6 +466,7 @@
- 	}
- 	es->registerService();
- 	IOService *acc = OSTypeAlloc(IOService);
-+		acc->setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
- 	if (acc != NULL && acc->init() && acc->attach(es)) {
- 		acc->setProperty("IOClass", "IOAccelerator");
- 		acc->setProperty(kIOUserClientClassKey, "SweetAcceleratorUserClient");
