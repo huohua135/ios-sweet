@@ -1,6 +1,6 @@
 --- a/osfmk/arm64/sweet_early.c
 +++ b/osfmk/arm64/sweet_early.c
-@@ -121,20 +121,70 @@
+@@ -121,20 +121,74 @@
  void
  sweet_early_panic(const char *fmt, va_list *args)
  {
@@ -22,6 +22,9 @@
 +		return;
 +	}
 +	early_panicking = 1;
++	va_list ap;
++
++	va_copy(ap, *args);
 +	sweet_early_string("\nSWEET EARLY PANIC: ");
 +	for (const char *p = fmt; *p != '\0'; p++) {
 +		if (*p != '%' || p[1] == '\0') {
@@ -31,12 +34,12 @@
 +		p++;
 +		switch (*p) {
 +		case 's': {
-+			const char *s = va_arg(*args, const char *);
++			const char *s = va_arg(ap, const char *);
 +			sweet_early_string(s != NULL ? s : "(null)");
 +			break;
 +		}
 +		case 'd': {
-+			int v = va_arg(*args, int);
++			int v = va_arg(ap, int);
 +			char buf[12];
 +			int n = 0;
 +			unsigned int u = (v < 0) ? (unsigned int)-v : (unsigned int)v;
@@ -53,7 +56,7 @@
 +			break;
 +		}
 +		case 'x': {
-+			unsigned int v = va_arg(*args, unsigned int);
++			unsigned int v = va_arg(ap, unsigned int);
 +			const char *hex = "0123456789abcdef";
 +			char buf[16];
 +			int n = 0;
@@ -76,6 +79,7 @@
 +			break;
 +		}
 +	}
++	va_end(ap);
 +	sweet_early_putc('\n');
 +	__asm__ volatile("dsb sy" ::: "memory");
 +	/* Never come back: a panic loop only makes the screen flicker. */
