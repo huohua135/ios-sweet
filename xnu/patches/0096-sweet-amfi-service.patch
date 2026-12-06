@@ -1,27 +1,22 @@
---- /dev/null
-+++ b/iokit/Kernel/arm/SweetAMFIService.cpp
-@@ -0,0 +1,81 @@
+--- a/iokit/Kernel/arm/SweetKeyStore.cpp
++++ b/iokit/Kernel/arm/SweetKeyStore.cpp
+@@ -238,6 +238,82 @@
+ 	    arg0, in_scalars, in_struct, out_scalars, out_struct, ret);
+ 	return ret;
+ }
 +/*
-+ * AppleMobileFileIntegrity query service, permissive stand-in.
++ * AppleMobileFileIntegrity query service (permissive stand-in).
 + *
-+ * iOS 16 system-app installation and the data-migration path validate each
-+ * app's signature through MISValidateSignature with TrustCacheOnly, which
-+ * opens this IOKit service and asks selector 6 whether a 20-byte cdhash is
-+ * trusted. A standalone SWEET kernel has no AppleImage4/AMFI kext, so the
-+ * service is absent and those callers wait forever (SystemAppMigrator ->
-+ * appstored -> DMPerformMigration, and SpringBoard's check-in never returns).
++ * iOS 16 system-app installation and the data-migration path validate apps
++ * through MISValidateSignature with TrustCacheOnly, which opens this IOKit
++ * service and asks whether a 20-byte cdhash is trusted. A SWEET kernel has no
++ * AppleImage4/AMFI kext, so the service is absent and those callers wait
++ * forever (SystemAppMigrator -> appstored -> DMPerformMigration, while
++ * SpringBoard's shell check-in never returns).
 + *
-+ * This instance answers every selector with success so the installation and
-+ * migration machinery can finish; it deliberately performs no verification
-+ * (the kernel already runs an unsealed HFS root, see 0029/0035).
++ * This instance answers every selector with success; it performs no
++ * verification. The root volume is already an unsealed HFSX image.
 + */
-+
-+#include <IOKit/IOLib.h>
-+#include <IOKit/IOService.h>
-+#include <IOKit/IOUserClient.h>
-+
-+#include <sys/proc.h>
-+
 +class AppleMobileFileIntegrity : public IOService {
 +	OSDeclareDefaultStructors(AppleMobileFileIntegrity);
 +
@@ -78,17 +73,15 @@
 +		args->scalarOutput[i] = 0;
 +	}
 +	if (args->structureOutput != NULL) {
-+		bzero(args->structureOutput, args->structureOutputSize);
++		volatile uint8_t *p = (volatile uint8_t *)args->structureOutput;
++		for (uint32_t i = 0; i < args->structureOutputSize; i++) {
++			p[i] = 0;
++		}
 +	}
 +	return kIOReturnSuccess;
 +}
---- a/iokit/conf/files.arm64
-+++ b/iokit/conf/files.arm64
-@@ -12,3 +12,4 @@
- iokit/Kernel/arm/SweetCPU.cpp                                    optional iokitcpp
- iokit/Kernel/arm/SweetEntitlements.cpp                           optional iokitcpp
- iokit/Kernel/arm/SweetKeyStore.cpp                               optional iokitcpp
-+iokit/Kernel/arm/SweetAMFIService.cpp                            optional iokitcpp
+ #endif /* SWEET */
+ 
 --- a/iokit/KernelConfigTables.cpp
 +++ b/iokit/KernelConfigTables.cpp
 @@ -52,6 +52,11 @@
