@@ -92,18 +92,17 @@
  iokit/Kernel/arm/hid/IOHIDEventServiceQueue.cpp                  optional iokitcpp
  iokit/Kernel/arm/hid/IOHIDEventServiceUserClient.cpp             optional iokitcpp
 +iokit/Kernel/arm/SweetAMFIService.cpp                            optional iokitcpp
- 
 --- a/iokit/KernelConfigTables.cpp
 +++ b/iokit/KernelConfigTables.cpp
 @@ -52,6 +52,11 @@
      "     'IOProviderClass' = IOResources;"
      "     'IOMatchCategory' = AppleKeyStore;"
      "   },"
-+    "   {",
-+    "     'IOClass'         = AppleMobileFileIntegrity;",
-+    "     'IOProviderClass' = IOResources;",
-+    "     'IOMatchCategory' = AppleMobileFileIntegrity;",
-+    "   },",
++    "   {"
++    "     'IOClass'         = AppleMobileFileIntegrity;"
++    "     'IOProviderClass' = IOResources;"
++    "     'IOMatchCategory' = AppleMobileFileIntegrity;"
++    "   },"
      "   {"
      "     'IOClass'         = IOWatchdog;"
      "     'IOProviderClass' = IOResources;"
