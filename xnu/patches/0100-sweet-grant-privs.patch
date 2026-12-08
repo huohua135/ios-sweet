@@ -1,0 +1,13 @@
+--- a/bsd/kern/sweet_amfi.c
++++ b/bsd/kern/sweet_amfi.c
+@@ -326,5 +326,10 @@
+ static int
+ sweet_sandbox_priv_grant(kauth_cred_t cred __unused, int priv)
+ {
++	/*
++	 * Bring-up: Sandbox/AMFI normally grant these privileges. The port has no
++	 * sandbox kext, so grant everything and keep the log line below unused.
++	 */
++	return 0;
+ 	if (priv == PRIV_WORK_INTERVAL) {
+ 		return 0;
